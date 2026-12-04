@@ -5,8 +5,10 @@
   --text: #1c1a17;
   --muted: #6f685f;
   --border: #e6dfd1;
-  --accent: #b97c0e;
-  --accent-soft: #f6e6c4;
+  --accent: #3DB48A;
+  /* Links: a deeper mint, readable on the paper (5.4:1). */
+  --link: #18714F;
+  --accent-soft: #D9F1E6;
 }
 @media (prefers-color-scheme: dark) {
   :root {
@@ -15,8 +17,9 @@
     --text: #f2efea;
     --muted: #b9b2a8;
     --border: #2e2b27;
-    --accent: #f2b84b;
-    --accent-soft: #3a2f1a;
+    --accent: #7FD8B4;
+    --link: #7FD8B4;
+    --accent-soft: #2A3D34;
   }
 }
 * { box-sizing: border-box; }
@@ -35,7 +38,7 @@ h1 { font-size: 34px; line-height: 1.15; letter-spacing: -0.6px; margin: 0 0 8px
 h2 { font-size: 21px; margin: 36px 0 8px; letter-spacing: -0.2px; }
 p, li { color: var(--text); }
 .muted { color: var(--muted); }
-a { color: var(--accent); }
+a { color: var(--link); }
 ul { padding-left: 22px; }
 li { margin: 4px 0; }
 .card {
