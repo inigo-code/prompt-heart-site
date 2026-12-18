@@ -1,0 +1,197 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="light dark">
+<meta name="robots" content="noindex, nofollow">
+<meta name="referrer" content="no-referrer">
+<title>Shared prompts · Prompt Heart</title>
+<meta name="description" content="Prompts shared from Prompt Heart. Read them, copy them, or save them to your own Prompt Heart.">
+<link rel="icon" href="../icon.png">
+<link rel="stylesheet" href="../style.css">
+<style>
+  main { padding-top: 28px; }
+  .kicker { color: var(--muted); font-weight: 700; font-size: 15px; margin: 0 0 4px; }
+  .prompt { background: var(--card); border: 1px solid var(--border); border-radius: 22px; padding: 18px 20px; margin: 14px 0; }
+  .prompt h2 { margin: 0 0 8px; font-size: 19px; line-height: 1.3; }
+  .prompt .body { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+  .prompt .blank { font-weight: 700; text-decoration: underline; text-decoration-thickness: 2px; text-underline-offset: 3px; }
+  .prompt .mark { font-weight: 700; background: var(--accent-soft); border-radius: 4px; padding: 0 3px; }
+  .prompt .steps { margin: 0; padding-left: 22px; }
+  .prompt .steps li { margin: 10px 0; }
+  .prompt .steps strong { display: block; }
+  .tags { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+  .tags span { font-size: 14px; color: var(--muted); }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 14px; }
+  button, .button {
+    font: inherit; font-weight: 700; font-size: 15px; border-radius: 999px; padding: 10px 18px; cursor: pointer;
+    border: 1.5px solid var(--border); background: transparent; color: var(--text); text-decoration: none; display: inline-flex; align-items: center; gap: 8px;
+  }
+  button:hover, .button:hover { border-color: var(--muted); }
+  button:focus-visible, .button:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+  .primary { background: var(--text); color: var(--bg); border-color: var(--text); }
+  .primary:hover { border-color: var(--text); opacity: 0.92; }
+  .save { position: sticky; bottom: 0; padding: 14px 0 18px; background: linear-gradient(transparent, var(--bg) 30%); }
+  .save .primary { width: 100%; justify-content: center; padding: 16px 18px; font-size: 17px; }
+  .note { color: var(--muted); font-size: 14px; text-align: center; margin: 8px 0 0; }
+  main > div > .note { margin-top: 26px; }
+  .state { text-align: center; padding: 60px 0; color: var(--muted); }
+  .report { display: block; margin: 26px auto 0; border: 0; color: var(--muted); text-decoration: underline; font-weight: 600; }
+  dialog { border: 1px solid var(--border); border-radius: 22px; background: var(--card); color: var(--text); padding: 22px; max-width: 420px; width: calc(100% - 32px); }
+  dialog::backdrop { background: rgb(0 0 0 / 0.4); }
+  dialog h2 { margin-top: 0; }
+  dialog label { display: flex; gap: 10px; align-items: center; padding: 6px 0; }
+</style>
+</head>
+<body>
+<main>
+  <header class="brand"><img src="../icon.png" alt=""><a href="../">Prompt Heart</a></header>
+  <div id="page" aria-live="polite"><p class="state">Opening…</p></div>
+</main>
+
+<dialog id="report">
+  <form method="dialog">
+    <h2>What’s wrong with this page?</h2>
+    <div id="reasons"></div>
+    <div class="row">
+      <button value="cancel">Cancel</button>
+      <button value="send" class="primary">Send report</button>
+    </div>
+  </form>
+</dialog>
+
+<script src="config.js"></script>
+<script>
+(() => {
+  const PLAY = 'https://play.google.com/store/apps/details?id=com.inigocode.promptheart';
+  const REASONS = ['Spam or advertising', 'Hateful or harassing', 'Sexual content', 'Dangerous or illegal', 'Someone else’s work', 'Something else'];
+  const cfg = window.PROMPT_HEART_LINKS || {};
+  const page = document.getElementById('page');
+  const code = (location.hash.slice(1).match(/^[a-z0-9]{8}$/i) || [])[0]?.toLowerCase();
+
+  const el = (tag, attrs = {}, ...kids) => {
+    const n = document.createElement(tag);
+    for (const [k, v] of Object.entries(attrs)) {
+      if (k === 'class') n.className = v; else if (k.startsWith('on')) n.addEventListener(k.slice(2), v); else n.setAttribute(k, v);
+    }
+    for (const k of kids) if (k != null) n.append(k);
+    return n;
+  };
+  const state = (text) => { page.replaceChildren(el('p', { class: 'state' }, text)); };
+
+  // A prompt's text with its blanks shown the way the app shows them: a blank to fill underlined, one with a default
+  // on a marker. Built from text nodes, so nothing in a shared prompt can run as code here.
+  const BLANK = /\{\{\s*([^{}|]+?)\s*(?:\|\s*([^{}]*?)\s*)?\}\}/g;
+  function richText(text) {
+    const out = el('p', { class: 'body' });
+    let last = 0;
+    for (const m of text.matchAll(BLANK)) {
+      out.append(text.slice(last, m.index));
+      const name = m[1].replace(/\s[#@?]$/, '');
+      const rest = m[2];
+      const fallback = rest && /\s\?$/.test(m[1]) ? rest : rest ? rest.split('|')[0] : '';
+      out.append(fallback ? el('span', { class: 'mark', title: name }, fallback) : el('span', { class: 'blank' }, name.toLowerCase()));
+      last = m.index + m[0].length;
+    }
+    out.append(text.slice(last).replace(/\*\*/g, ''));
+    return out;
+  }
+
+  async function copy(text, button) {
+    try {
+      await navigator.clipboard.writeText(text);
+      const was = button.textContent;
+      button.textContent = 'Copied';
+      setTimeout(() => (button.textContent = was), 1600);
+    } catch {
+      button.textContent = 'Select the text to copy';
+    }
+  }
+
+  function render(link) {
+    const count = link.prompts.length;
+    const kids = [
+      el('p', { class: 'kicker' }, `${count === 1 ? '1 prompt' : `${count} prompts`}${link.author ? ` by ${link.author}` : ''}`),
+      el('h1', {}, link.title),
+    ];
+    for (const p of link.prompts) {
+      const card = el('article', { class: 'prompt' }, el('h2', {}, p.title));
+      if (Array.isArray(p.steps) && p.steps.length) {
+        card.append(el('p', { class: 'kicker' }, `A chain of ${p.steps.length} steps, copied one at a time`));
+        const list = el('ol', { class: 'steps' });
+        for (const s of p.steps) {
+          const copyStep = el('button', { type: 'button' }, 'Copy step');
+          copyStep.addEventListener('click', () => copy(s.body, copyStep));
+          list.append(el('li', {}, el('strong', {}, s.title), richText(s.body), el('div', { class: 'row' }, copyStep)));
+        }
+        card.append(list);
+      } else {
+        card.append(richText(p.body));
+      }
+      if (p.tags?.length) card.append(el('div', { class: 'tags' }, ...p.tags.map((t) => el('span', {}, `#${t}`))));
+      const button = el('button', { type: 'button' }, 'Copy');
+      button.addEventListener('click', () => copy(p.body, button));
+      card.append(el('div', { class: 'row' }, button));
+      kids.push(card);
+    }
+    // The app opens the link itself; without the app, Google Play.
+    const isAndroid = /Android/i.test(navigator.userAgent);
+    const save = isAndroid
+      ? `intent://link/${code}#Intent;scheme=promptnotes;package=com.inigocode.promptheart;S.browser_fallback_url=${encodeURIComponent(PLAY)};end`
+      : PLAY;
+    kids.push(
+      el('div', { class: 'save' },
+        el('a', { class: 'button primary', href: save }, isAndroid ? `Save to Prompt Heart` : 'Get Prompt Heart to save these'),
+        el('p', { class: 'note' }, isAndroid ? 'Opens in the app, where you can save them. Saving is free.' : 'Prompt Heart is free on Android. Saving shared prompts is free.')),
+      el('button', { type: 'button', class: 'report', onclick: openReport }, 'Report this page'),
+    );
+    page.replaceChildren(...kids);
+    document.title = `${link.title} · Prompt Heart`;
+  }
+
+  async function rpc(name, body) {
+    const res = await fetch(`${cfg.url}/rest/v1/rpc/${name}`, {
+      method: 'POST',
+      headers: { apikey: cfg.key, Authorization: `Bearer ${cfg.key}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify(body),
+    });
+    if (!res.ok) throw new Error(String(res.status));
+    return res.status === 204 ? null : res.json();
+  }
+
+  const dialog = document.getElementById('report');
+  document.getElementById('reasons').append(
+    ...REASONS.map((r, i) => el('label', {}, el('input', { type: 'radio', name: 'reason', value: r, ...(i === 0 ? { checked: '' } : {}) }), r)),
+  );
+  function openReport() { dialog.showModal(); }
+  dialog.addEventListener('close', async () => {
+    if (dialog.returnValue !== 'send') return;
+    const reason = dialog.querySelector('input[name=reason]:checked')?.value || 'Something else';
+    const button = document.querySelector('.report');
+    try {
+      await rpc('report_link', { p_code: code, p_reason: reason });
+      button?.replaceWith(el('p', { class: 'note', role: 'status' }, 'Thanks. The page will be checked.'));
+    } catch {
+      if (button) button.textContent = 'Couldn’t send that. Try again later.';
+    }
+  });
+
+  async function load() {
+    if (!code) return state('This link is missing its code. Check that it was copied whole.');
+    if (!cfg.url || !cfg.key) return state('Shared pages aren’t open yet.');
+    try {
+      const rows = await rpc('get_shared_link', { p_code: code });
+      const link = Array.isArray(rows) ? rows[0] : rows;
+      if (!link || !Array.isArray(link.prompts) || !link.prompts.length) return state('This page isn’t shared any more.');
+      render(link);
+    } catch {
+      state('Couldn’t open the page. Check the connection and try again.');
+    }
+  }
+  window.addEventListener('hashchange', () => location.reload());
+  load();
+})();
+</script>
+</body>
+</html>
